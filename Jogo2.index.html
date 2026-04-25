@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Math Battle RPG - 3º EM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        body {
+            background-color: #1a1a2e;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow-x: hidden;
+        }
+
+        .pixel-font {
+            font-family: 'Press+Start+2P', cursive;
+        }
+
+        .game-card {
+            background: #16213e;
+            border: 4px solid #4e4e91;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            border-radius: 12px;
+        }
+
+        .hp-bar {
+            height: 25px;
+            background: #444;
+            border: 2px solid #000;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hp-fill {
+            height: 100%;
+            background: linear-gradient(to right, #ff4d4d, #ff0000);
+            transition: width 0.5s ease-in-out;
+        }
+
+        .monster-container {
+            position: relative;
+            height: 180px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .monster-sprite {
+            font-size: 80px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-15px); }
+        }
+
+        .shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        .btn-option {
+            background: #0f3460;
+            border: 2px solid #533483;
+            transition: all 0.2s;
+        }
+
+        .btn-option:hover {
+            background: #533483;
+            transform: scale(1.02);
+        }
+
+        .level-badge {
+            background: #e94560;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+
+        /* Botão de áudio */
+        .audio-control {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+            background: #533483;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            width: 45px;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <!-- Controlador de Áudio -->
+    <div id="audio-btn" class="audio-control" onclick="toggleMusic()">
+        <i id="audio-icon" class="fas fa-volume-mute"></i>
+    </div>
+
+    <div id="game-app" class="max-w-4xl mx-auto">
+        <div class="text-center mb-6">
+            <h1 class="pixel-font text-xl md:text-2xl text-yellow-400 mb-2">MATH BATTLE RPG: 10 DESAFIOS</h1>
+            <p class="text-blue-300">A JORNADA ÉPICA DO 3º ANO</p>
+        </div>
+
+        <div class="game-card p-5 mb-6">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-4">
+                <div class="w-full md:w-1/2">
+                    <div class="flex justify-between mb-1">
+                        <span class="pixel-font text-[10px] text-red-400" id="monster-name">...</span>
+                        <span class="pixel-font text-[10px]" id="hp-text">HP: 100/100</span>
+                    </div>
+                    <div class="hp-bar">
+                        <div id="hp-fill" class="hp-fill" style="width: 100%;"></div>
+                    </div>
+                </div>
+                <div class="mt-4 md:mt-0 flex items-center gap-3">
+                    <span class="text-xs text-gray-400 font-bold">MISSÃO: <span id="mission-counter">1/10</span></span>
+                    <span id="level-display" class="level-badge text-xs">...</span>
+                </div>
+            </div>
+
+            <div class="monster-container" id="monster-box">
+                <div class="monster-sprite" id="monster-icon">👾</div>
+            </div>
+
+            <div id="question-area" class="mt-4">
+                <div class="bg-black bg-opacity-40 p-5 border-l-4 border-yellow-400 rounded">
+                    <h2 class="text-lg font-bold text-yellow-200 mb-4" id="current-question">...</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3" id="options-grid"></div>
+                </div>
+            </div>
+
+            <div id="feedback" class="hidden mt-4 p-3 text-center rounded font-bold"></div>
+        </div>
+
+        <div class="flex justify-between items-center pixel-font text-[10px] text-gray-400">
+            <div>GRUPO XP: <span id="xp-points" class="text-green-400">0</span></div>
+            <div>COMBO: <span id="combo-count" class="text-orange-400">0</span></div>
+            <div id="game-status" class="text-blue-400">BATALHANDO</div>
+        </div>
+    </div>
+
+    <div id="victory-modal" class="hidden fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50 p-4">
+        <div class="game-card p-8 text-center max-w-md">
+            <h2 class="pixel-font text-2xl text-yellow-400 mb-4">LENDA ETERNA!</h2>
+            <p class="mb-6">Vocês superaram os 10 desafios e salvaram a nota da turma!</p>
+            <div class="text-6xl mb-6">🏆</div>
+            <button onclick="location.reload()" class="btn-option px-8 py-3 rounded pixel-font text-xs">RECOMEÇAR</button>
+        </div>
+    </div>
+
+    <!-- Áudio de Fundo (8-bit Estilo RPG) -->
+    <audio id="bg-music" loop>
+        <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3" type="audio/mpeg">
+    </audio>
+
+    <script>
+        const gameData = [
+            {
+                level: "FÁCIL",
+                name: "SENTINELA DE X",
+                icon: "👾",
+                question: "Resolva: x + 2 = 8",
+                options: ["x = 10", "x = 6", "x = 4", "x = 8"],
+                correct: 1,
+                damage: 100,
+                xp: 10
+            },
+            {
+                level: "FÁCIL",
+                name: "SLIME DE PORCENTO",
+                icon: "💧",
+                question: "Quanto é 50% de 40?",
+                options: ["10", "20", "30", "40"],
+                correct: 1,
+                damage: 100,
+                xp: 10
+            },
+            {
+                level: "FÁCIL",
+                name: "GOLEM DE PEDRA",
+                icon: "🗿",
+                question: "Se 2x = 14, qual o valor de x?",
+                options: ["x = 28", "x = 12", "x = 7", "x = 16"],
+                correct: 2,
+                damage: 100,
+                xp: 15
+            },
+            {
+                level: "MÉDIO",
+                name: "CAVALEIRO DO MEIO",
+                icon: "🛡️",
+                question: "Resolva: 2(x + 1) = 10",
+                options: ["x = 4", "x = 5", "x = 3", "x = 9"],
+                correct: 0,
+                damage: 100,
+                xp: 20
+            },
+            {
+                level: "MÉDIO",
+                name: "ESPÍRITO DECIMAL",
+                icon: "👻",
+                question: "Quanto é 20% de 150?",
+                options: ["15", "45", "30", "25"],
+                correct: 2,
+                damage: 100,
+                xp: 20
+            },
+            {
+                level: "MÉDIO",
+                name: "ARQUEIRO DA DISTRIBUTIVA",
+                icon: "🏹",
+                question: "Resolva: 3(x - 2) = 15",
+                options: ["x = 5", "x = 7", "x = 6", "x = 11"],
+                correct: 1,
+                damage: 100,
+                xp: 25
+            },
+            {
+                level: "DIFÍCIL",
+                name: "ESPECTRO QUADRÁTICO",
+                icon: "💀",
+                question: "Resolva: x² = 25",
+                options: ["x = 5", "x = -5", "x = ±5", "x = 12.5"],
+                correct: 2,
+                damage: 100,
+                xp: 40
+            },
+            {
+                level: "DIFÍCIL",
+                name: "HYDRA DAS PERCENTAGENS",
+                icon: "🐍",
+                question: "Um desconto de 25% em R$ 80,00 resulta em:",
+                options: ["R$ 20,00", "R$ 60,00", "R$ 55,00", "R$ 65,00"],
+                correct: 1,
+                damage: 100,
+                xp: 40
+            },
+            {
+                level: "BOSS",
+                name: "DRAGÃO DAS VARIÁVEIS",
+                icon: "🐲",
+                question: "Resolva: 3x - 4 = 2x + 6",
+                options: ["x = 2", "x = 10", "x = -10", "x = 12"],
+                correct: 1,
+                damage: 100,
+                xp: 60
+            },
+            {
+                level: "MESTRE FINAL",
+                name: "O ARQUITETO DO MERCADO",
+                icon: "🧙‍♂️",
+                question: "R$ 100 com +10% e depois -10%. Qual o valor final?",
+                options: ["R$ 100,00", "R$ 110,00", "R$ 90,00", "R$ 99,00"],
+                correct: 3,
+                damage: 100,
+                xp: 100
+            }
+        ];
+
+        let currentStage = 0;
+        let monsterHp = 100;
+        let totalXp = 0;
+        let combo = 0;
+        let isMusicPlaying = false;
+
+        function toggleMusic() {
+            const music = document.getElementById('bg-music');
+            const icon = document.getElementById('audio-icon');
+            if (isMusicPlaying) {
+                music.pause();
+                icon.className = 'fas fa-volume-mute';
+            } else {
+                music.play().catch(e => console.log("Áudio bloqueado pelo navegador. Clique novamente."));
+                icon.className = 'fas fa-volume-up';
+            }
+            isMusicPlaying = !isMusicPlaying;
+        }
+
+        function updateUI() {
+            if (currentStage >= gameData.length) return showVictory();
+
+            const data = gameData[currentStage];
+            document.getElementById('mission-counter').innerText = `${currentStage + 1}/10`;
+            document.getElementById('level-display').innerText = `NÍVEL: ${data.level}`;
+            document.getElementById('monster-name').innerText = data.name;
+            document.getElementById('monster-icon').innerText = data.icon;
+            document.getElementById('current-question').innerText = data.question;
+            document.getElementById('xp-points').innerText = totalXp;
+            document.getElementById('combo-count').innerText = combo;
+            
+            const hpFill = document.getElementById('hp-fill');
+            hpFill.style.width = '100%';
+            document.getElementById('hp-text').innerText = `HP: 100/100`;
+
+            const grid = document.getElementById('options-grid');
+            grid.innerHTML = '';
+            
+            data.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = "btn-option p-4 rounded text-left text-sm border-2 border-transparent hover:border-yellow-400";
+                btn.innerHTML = `<span class="text-yellow-400 font-bold mr-2">${String.fromCharCode(65 + idx)})</span> ${opt}`;
+                btn.onclick = () => handleChoice(idx);
+                grid.appendChild(btn);
+            });
+        }
+
+        function handleChoice(idx) {
+            const data = gameData[currentStage];
+            const feedback = document.getElementById('feedback');
+            const monsterBox = document.getElementById('monster-box');
+            
+            feedback.classList.remove('hidden', 'bg-red-600', 'bg-green-600');
+
+            if (idx === data.correct) {
+                combo++;
+                totalXp += (data.xp + (combo * 2));
+                document.getElementById('hp-fill').style.width = '0%';
+                document.getElementById('hp-text').innerText = `HP: 0/100`;
+                
+                monsterBox.classList.add('shake');
+                feedback.innerText = `ACERTO CRÍTICO! +${data.xp} XP (Combo x${combo})`;
+                feedback.classList.add('bg-green-600');
+
+                setTimeout(() => {
+                    monsterBox.classList.remove('shake');
+                    currentStage++;
+                    feedback.classList.add('hidden');
+                    updateUI();
+                }, 1200);
+            } else {
+                combo = 0;
+                feedback.innerText = "ERROU! O monstro contra-atacou. Tente novamente!";
+                feedback.classList.add('bg-red-600');
+                setTimeout(() => feedback.classList.add('hidden'), 2000);
+            }
+        }
+
+        function showVictory() {
+            document.getElementById('victory-modal').classList.remove('hidden');
+        }
+
+        window.onload = updateUI;
+    </script>
+</body>
+</html>
